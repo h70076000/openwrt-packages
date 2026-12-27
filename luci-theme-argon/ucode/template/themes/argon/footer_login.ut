@@ -23,10 +23,9 @@
 %}
 <footer>
 	<div class="login-footer-links">
-		<a href="https://github.com/openwrt/luci" target="_blank" title="{{ entityencode(luci_info, true) }}">{{ split(version.luciname, ' (')[0] }}</a>
-		<a href="https://github.com/jerrykuku/luci-theme-argon" target="_blank">ArgonTheme v3.2.3</a>
+	<a class="luci-link" href="http://hon2233768.3vzhuji.cn" target="_blank">瀹忓叴鏅鸿兘绉戞妧</a>
 	</div>
-	<a href="{{ version.disturl }}" target="_blank" title="{{ entityencode(firmware_info, true) }}">{{ firmware_info }}</a>
+	<a class="luci-link" href="http://hon2233768.3vzhuji.cn" target="_blank">HXZH</a>
 </footer>
 </main>
 </div>
