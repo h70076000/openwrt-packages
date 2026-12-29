@@ -1,4 +1,4 @@
-config edge
+config edge6
 	option tunname6 'tunn2v6'
 	option mode 'static'
 	option ipaddk '10.26.2.20'
