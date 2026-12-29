@@ -1,0 +1,11 @@
+{
+	"luci-app-n2v6": {
+		"description": "Grant UCI access for luci-app-n2v6",
+		"read": {
+			"uci": [ "n2v6" ]
+		},
+		"write": {
+			"uci": [ "n2v6" ]
+		}
+	}
+}
