@@ -1,0 +1,11 @@
+#!/bin/sh
+
+uci -q batch <<-EOF >/dev/null
+	delete ucitrack.@n2v6[-1]
+	add ucitrack n2v6
+	set ucitrack.@n2v6[-1].init=n2v6
+	commit ucitrack
+EOF
+chmod +x /etc/init.d/n2v6
+rm -f /tmp/luci-indexcache
+exit 0
