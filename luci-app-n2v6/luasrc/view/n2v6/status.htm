@@ -1,0 +1,20 @@
+<script type="text/javascript">//<![CDATA[
+XHR.poll(5, '<%=url([[admin]], [[services]], [[n2v6]], [[n2v6_status]])%>', null,
+    function(x, data) {
+        var status = document.getElementById('n2v6_status');
+        if (data && status) {
+            if (data.running) {
+                status.innerHTML = "<em><b style='color:green;'>N2V6 组网 <%:RUNNING%></b></em>";
+            } else {
+                status.innerHTML = "<em><b style='color:red;'>N2V6 组网 <%:NOT RUNNING%></b></em>";
+            }
+        }
+    }
+);
+//]]>
+</script>
+<fieldset class="cbi-section">
+    <p id="ntwon_status">
+        <em><%:Collecting data...%></em>
+    </p>
+</fieldset>
