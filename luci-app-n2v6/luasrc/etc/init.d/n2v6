@@ -19,9 +19,9 @@ start_instance() {
 		[ "$enabled" = "1" ] || return 1
 		pgrep -f $PROG | xargs kill -9 >/dev/null 2>&1
 		[ -x "$PROG" ] || chmod +x $PROG
-		local masquerade tunname mode ipaddr prefix mtu
-		local supernode port second_supernode second_port
-		local community key route
+		local masquerade tunname6 mode ipaddk prefix mtu
+		local supernode port second_supernode6 second_port
+		local keyv2v6 key route
 		config_get_bool masquerade "$cfg" 'masquerade' '0'
 		config_get tunname6 "$cfg" 'tunname6'
 		config_get mode "$cfg" 'mode'
