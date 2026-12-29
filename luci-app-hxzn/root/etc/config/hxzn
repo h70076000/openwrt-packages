@@ -30,6 +30,7 @@ config hx-cli
 	option desvice_name 'HXZN20'
 	option comp 'OFF'
 	option disable_stats '0'
+	option hxznshost 'tcp://txt:1.2233768.xyz'
         option checktime '2'
         option cmdmode '原版'
 
