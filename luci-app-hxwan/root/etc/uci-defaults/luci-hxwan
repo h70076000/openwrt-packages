@@ -1,0 +1,11 @@
+#!/bin/sh
+
+uci -q batch <<-EOF >/dev/null
+	delete ucitrack.@hxwan[-1]
+	add ucitrack hxwan
+	set ucitrack.@hxwan[-1].init=hxwan
+	commit ucitrack
+EOF
+chmod +x /etc/init.d/hxwan
+rm -rf /tmp/luci-indexcache /tmp/luci-modulecache
+exit 0
