@@ -81,7 +81,7 @@ start_instance() {
 				uci set network.N2V6.proto='none'
 			else
 				uci set network.N2V6.proto='static'
-				uci set network.N2V6.ipaddr=$ipaddr
+				uci set network.N2V6.ipaddr=$ipaddk
 				uci set network.N2V6.netmask='255.255.255.0'
 			fi
                         uci set network.N2V6.device=$n2v60
