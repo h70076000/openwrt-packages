@@ -1,0 +1,197 @@
+#!/bin/sh /etc/rc.common
+# Copyright (C) 2008-2020 OpenWrt.org
+# Copyright (C) 2022 ImmortalWrt.org
+
+START=99
+USE_PROCD=1
+PROG=/usr/bin/edge6
+
+start_instance() {
+	local cfg="$1"
+
+	local type
+	config_get type "$cfg" TYPE
+
+	case "$type" in
+	edge)
+		local enabled
+		config_get_bool enabled "$cfg" 'enabled' '0'
+		[ "$enabled" = "1" ] || return 1
+		pgrep -f $PROG | xargs kill -9 >/dev/null 2>&1
+		[ -x "$PROG" ] || chmod +x $PROG
+		local masquerade tunname6 mode ipaddk prefix mtu
+		local supernode port second_supernode6 second_port
+		local keyv2v6 key route
+		config_get_bool masquerade "$cfg" 'masquerade' '0'
+		config_get tunname6 "$cfg" 'tunname6'
+		config_get mode "$cfg" 'mode'
+		config_get ipaddk "$cfg" 'ipaddk'
+		config_get prefix "$cfg" 'prefix'
+		config_get mtu "$cfg" 'mtu'
+		config_get supernode6 "$cfg" 'supernode6'
+		config_get port "$cfg" 'port'
+		config_get second_supernode6 "$cfg" 'second_supernode6'
+		config_get second_port "$cfg" 'second_port'
+		config_get keyn2v6 "$cfg" 'keyn2v6'
+		config_get key "$cfg" 'key'
+		config_get_bool route "$cfg" 'route' '0'
+
+		local address
+		address="$ipaddk/$prefix"
+		[ "$mode" != 'dhcp' ] || address='0.0.0.0'
+
+		procd_open_instance "edge6_$cfg"
+		CMD=" -f "
+		[ -z "$tunname6" ] || CMD="${CMD} -d ${tunname6}"
+		[ -z "$ipaddk" ] || CMD="${CMD} -a ${ipaddk}"
+		[ -z "$keyn2v6" ] || CMD="${CMD} -c ${keyn2v6}"
+		[ -z "$supernode6" ] || CMD="${CMD} -l ${supernode6}"
+
+		procd_set_param command /bin/sh -c  "${PROG}  ${CMD} >> /var/log/n2v6.log 2>&1"
+		procd_set_param stdout 1
+		procd_set_param stderr 1
+		procd_set_param respawn
+		procd_close_instance
+		check_log
+
+               if [ -z "$tunname6" ] ; then
+                   n2v60="$n2v60"
+                else
+                   n2v60="$tunname6"
+                fi 
+                if [ ! -z "$PROG_port" ] ; then
+                   if [ ! -z "$(echo $PROG_port | grep ',' )" ] ; then
+	              n2v6_tcp_port="${PROG_port%%,*}"
+	           else
+                      n2v6_tcp_port="$PROG_port"
+                    fi
+	            uci -q delete firewall.edge6
+		    uci set firewall.edge6=rule
+		    uci set firewall.edge6.name="edge6"
+		    uci set firewall.edge6.target="ACCEPT"
+		    uci set firewall.edge6.src="wan"
+		    uci set firewall.edge6.proto="tcp"
+		    uci set firewall.edge6.dest_port="$n2v6_tcp_port"
+		    uci set firewall.edge6.enabled="1"
+	        fi
+		#n2v6_ip="$($PROG --info | awk -F 'Virtual ip:' {'print $2'} | tr -d ' \n')"
+                if [ -z "$(uci -q get network.N2V6)" ];  then				
+			uci set network.N2V6='interface'
+			if [ -z "$ipaddk" ]; then
+				uci set network.N2V6.proto='none'
+			else
+				uci set network.N2V6.proto='static'
+				uci set network.N2V6.ipaddr=$ipaddr
+				uci set network.N2V6.netmask='255.255.255.0'
+			fi
+                        uci set network.N2V6.device=$n2v60
+                        uci set network.N2V6.ifname=$n2v60
+		fi
+                if [ -z "$(uci -q get firewall.n2nzone)" ];  then
+				uci set firewall.n2v6zone='zone'
+				uci set firewall.n2v6zone.input='ACCEPT'
+				uci set firewall.n2v6zone.output='ACCEPT'
+				uci set firewall.n2v6zone.forward='ACCEPT'
+				uci set firewall.n2v6zone.masq='1'
+                                uci set firewall.n2v6zone.mtu_fix='1'
+				uci set firewall.n2v6zone.name='N2V6'
+				uci set firewall.n2v6zone.network='N2V6'
+		fi
+                uci set firewall.n2v6fwlan=forwarding
+		uci set firewall.n2v6fwlan.dest='lan'
+		uci set firewall.n2v6fwlan.src='N2V6'
+                uci set firewall.n2v6fwwan=forwarding
+		uci set firewall.n2v6fwwan.dest='wan'
+		uci set firewall.n2v6fwwan.src='N2V6'
+                uci set firewall.lanfwn2n=forwarding
+		uci set firewall.lanfwn2v6.dest='N2V6'
+		uci set firewall.lanfwn2v6.src='lan'
+                uci set firewall.wanfwn2v6=forwarding
+		uci set firewall.wanfwn2v6.dest='N2V6'
+		uci set firewall.wanfwn2v6.src='wan'
+                [ -n "$(uci changes network)" ] && uci commit network && /etc/init.d/network reload >/dev/null 2>&1
+		[ -n "$(uci changes firewall)" ] && uci commit firewall && /etc/init.d/firewall reload >/dev/null 2>&1
+		[ "$forward" = "0" ] || sysctl -w net.ipv4.ip_forward=1 >/dev/null 2>&1
+                [ ! -z "$checkip" ] && check
+                echo `date +%s` > /tmp/n2v6_time
+	;;
+	supernode6)
+		local enabled
+		config_get_bool enabled "$cfg" 'enabled' '0'
+		[ "$enabled" = "1" ] || return 1
+
+		local port subnet
+		config_get port "$cfg" 'port'
+		config_get subnet "$cfg" 'subnet'
+
+		procd_open_instance "supernode_$cfg"
+		procd_set_param command /usr/bin/n2v6-supernode -f
+		procd_append_param command -p "$port"
+		procd_append_param command -a "$subnet"
+
+		procd_set_param stdout 1
+		procd_set_param stderr 1
+		procd_set_param respawn
+		procd_close_instance
+
+		iptables -I INPUT -p udp --dport $port -j ACCEPT -m comment --comment 'n2v6 supernode port'
+	;;
+	route)
+		local enabled
+		config_get_bool enabled "$cfg" 'enabled' '0'
+		[ "$enabled" = "1" ] || return 1
+
+		local ip mask gw
+		config_get ip "$cfg" 'ip'
+		config_get mask "$cfg" 'mask'
+		config_get gw "$cfg" 'gw'
+		route add -net "${ip}/${mask}" gw "${gw}"
+	esac
+}
+
+stop_instance() {
+	local cfg="$1"
+
+	local type
+	config_get type "$cfg" TYPE
+
+	case "$type" in
+	edge6)
+		local tunname6 masquerade
+		config_get tunname6 "$cfg" 'tunname6'
+		config_get_bool masquerade "$cfg" 'masquerade' '0'
+
+		iptables -D FORWARD -i "$tunname6" -j ACCEPT -m comment --comment 'edge6 eth' 2>/dev/null
+		iptables -D FORWARD -o "$tunname6" -j ACCEPT -m comment --comment 'edge6 eth' 2>/dev/null
+		iptables -t nat -D POSTROUTING -o "$tunname6" -j MASQUERADE -m comment --comment 'edge6 net' 2>"/dev/null"
+	;;
+	supernode6)
+		local port
+		config_get port "$cfg" 'port'
+
+		iptables -D INPUT -p udp --dport "$port" -j ACCEPT -m comment --comment 'n2v6 supernode port' 2>"/dev/null"
+	;;
+	esac
+}
+
+start_service() {
+	config_load 'n2v6'
+	config_foreach start_instance 'edge6'
+	config_foreach start_instance 'supernode6'
+	( sleep 2; config_foreach start_instance 'route'; ) &
+}
+
+stop_service() {
+	config_load 'n2v6'
+	config_foreach stop_instance 'edge6'
+	config_foreach stop_instance 'supernode6'
+}
+
+reload_service() {
+	stop
+	start
+}
+
+service_triggers() {
+	procd_add_reload_trigger "n2v6"
+}
