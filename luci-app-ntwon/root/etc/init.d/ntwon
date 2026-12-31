@@ -165,6 +165,12 @@ stop_instance() {
 		iptables -D FORWARD -i "$tunname" -j ACCEPT -m comment --comment 'ntwon edge eth' 2>/dev/null
 		iptables -D FORWARD -o "$tunname" -j ACCEPT -m comment --comment 'ntwon edge eth' 2>/dev/null
 		iptables -t nat -D POSTROUTING -o "$tunname" -j MASQUERADE -m comment --comment 'ntwon edge net' 2>"/dev/null"
+		                uci -q delete network.NTWON
+                uci -q delete firewall.ntwonzone
+	        uci -q delete firewall.ntwonfwlan
+	        uci -q delete firewall.ntwonfwwan
+	        uci -q delete firewall.lanfwntwon
+	        uci -q delete firewall.wanfwntwon
 	;;
 	supernode)
 		local port
