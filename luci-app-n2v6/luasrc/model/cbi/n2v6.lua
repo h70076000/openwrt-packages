@@ -6,7 +6,7 @@ m = Map("n2v6", translate("N2V6 组网"))
 m.description = translate("N2V6 组网 是一个简易称定的组网软件支持IPV6.")
 
 -- Basic config
--- edge
+-- edge6
 m:section(SimpleSection).template = "n2v6/status"
 
 s = m:section(TypedSection, "edge", translate("N2V6 组网设置"))
