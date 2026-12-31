@@ -1,6 +1,6 @@
 -- N2V6 Luci configuration page. Made by 981213
 
-module("luci.controller.ntwon", package.seeall)
+module("luci.controller.n2v6", package.seeall)
 
 function index()
 	if not nixio.fs.access("/etc/config/n2v6") then
@@ -14,7 +14,7 @@ function index()
 	page.acl_depends = { "luci-app-n2v6" }
 	entry({"admin", "services", "n2v6", "setting"}, cbi("n2v6"), _("配置"), 47).leaf=true
 	entry({"admin", "services", "n2v6", "n2v6_status"}, call("act_status"))
-	entry({"admin", "services", "n2v6", "n2v6_log"}, form("ntwon_log"), _("日志"), 48).leaf = true
+	entry({"admin", "services", "n2v6", "n2v6_log"}, form("n2v6_log"), _("日志"), 48).leaf = true
 	entry({"admin", "services", "n2v6", "get_log"}, call("get_log"), nil).leaf = true
 	entry({"admin", "services", "n2v6", "clear_log"}, call("clear_log")).leaf = true
 end
