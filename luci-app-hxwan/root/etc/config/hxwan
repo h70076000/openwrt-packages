@@ -5,7 +5,7 @@ config hx-wan
 	option ipaddr2 '10.26.6.6'
 	option desvice_id2 '201'
 	option tunname2 'hxwan'
-	option desvice_name 'Phicomm_K2P'
+	option desvice_name 'HXZN201'
 	option punch 'ipv4/ipv6'
 	option forward '1'
 	option serverw '0'
