@@ -160,7 +160,12 @@ stop_instance() {
 		local tunname6 masquerade
 		config_get tunname6 "$cfg" 'tunname6'
 		config_get_bool masquerade "$cfg" 'masquerade' '0'
-
+                uci -q delete network.N2V6
+                uci -q delete firewall.n2v6zone
+	        uci -q delete firewall.n2v6fwlan
+	        uci -q delete firewall.n2v6fwwan
+	        uci -q delete firewall.lanfwn2v6
+	        uci -q delete firewall.wanfwn2v6
 		iptables -D FORWARD -i "$tunname6" -j ACCEPT -m comment --comment 'edge6 eth' 2>/dev/null
 		iptables -D FORWARD -o "$tunname6" -j ACCEPT -m comment --comment 'edge6 eth' 2>/dev/null
 		iptables -t nat -D POSTROUTING -o "$tunname6" -j MASQUERADE -m comment --comment 'edge6 net' 2>"/dev/null"
