@@ -1,1 +1,193 @@
+#!/bin/sh /etc/rc.common
+# Copyright (C) 2008-2020 OpenWrt.org
+
+START=99
+USE_PROCD=1
+clibin2=/usr/bin/hx-wan
+
+start_hxwan() {
+                local cfg="$1"
+		local enabled
+		config_get_bool enabled "$cfg" 'enabled' '0'
+		[ "$enabled" = "1" ] || return 1
+                chmod +x "$clibin2"
+                ps | grep 'hx-wan' | grep -v grep | awk '{print $1}' | xargs kill >/dev/null 2>&1
+                ps | grep 'hx-wan' | grep -v grep | awk '{print $1}' | xargs kill -9 >/dev/null 2>&1
+		local token2 mode ipaddr2 mtu desvice_id2 localadd2 log
+		local peeradd2 desvice_name hxwanznshost stunhost checkip
+		local finger relay first_latency multicast tunmode2 tcp passmode
+		config_get token2 "$cfg" 'token2'
+                config_get desvice_id2 "$cfg" 'desvice_id2'
+                config_get desvice_name "$cfg" 'desvice_name'
+                config_get peeradd2 "$cfg" 'peeradd2'
+                config_get localadd2 "$cfg" 'localadd2'
+		config_get ipaddr2 "$cfg" 'ipaddr2'
+		config_get tunname2 "$cfg" 'tunname2'
+		config_get hxwanshost "$cfg" 'hxwanshost'
+
+		procd_open_instance "hxwan_$cfg"
+		CMD=" -n ${token2} "
+		[ -z "$hxwanshost" ] || CMD="${CMD} -s ${hxwanshost}"
+		[ -z "$desvice_id2" ] || CMD="${CMD} --device-id ${desvice_id2}"
+		[ -z "$desvice_name" ] || CMD="${CMD} --device-name ${desvice_name}"
+		[ -z "tunname2" ] || CMD="${CMD} --tun-name ${tunname2}"
+		[ -z "ipaddr2" ] || CMD="${CMD} --ip ${ipaddr2}"
+if [ -n "$peeradd2" ]; then
+    # 检查 /etc/config/hxwan 中 list peeradd2 出现的次数
+    count=$(grep "list peeradd2" /etc/config/hxwan 2>/dev/null | wc -l)
+    
+    if [ "$count" -eq 1 ]; then
+        # 只有一条，直接使用变量
+        [ -n "$peeradd2" ] && CMD="${CMD} -i ${peeradd2}"
+    else
+        # 多条，遍历解析配置文件
+        while IFS= read -r line; do
+            # 提取 list peeradd2 后的值（支持单引号/双引号/无引号）
+            addr=$(echo "$line" | sed -n "s/.*list peeradd2[[:space:]]*['\"]\\{0,1\\}\\([^'\"[:space:]]*\\)['\"]\\{0,1\\}.*/\\1/p")
+            [ -n "$addr" ] && CMD="${CMD} -i ${addr}"
+        done < <(grep "list peeradd2" /etc/config/hxwan 2>/dev/null)
+    fi
+fi
+if [ -n "$localadd2" ]; then
+    # 检查 /etc/config/hxwan 中 list localadd2 出现的次数
+    count=$(grep "list localadd2" /etc/config/hxwan 2>/dev/null | wc -l)
+    
+    if [ "$count" -eq 1 ]; then
+        # 只有一条，直接使用变量
+        [ -n "$localadd2" ] && CMD="${CMD} -o ${localadd2}"
+    else
+        # 多条，遍历解析配置文件
+        while IFS= read -r line; do
+            # 提取 list localadd2 后的值（支持单引号/双引号/无引号）
+            addrer=$(echo "$line" | sed -n "s/.*list localadd2[[:space:]]*['\"]\\{0,1\\}\\([^'\"[:space:]]*\\)['\"]\\{0,1\\}.*/\\1/p")
+            [ -n "$addr" ] && CMD="${CMD} -o ${addrer}"
+        done < <(grep "list localadd2" /etc/config/hxwan 2>/dev/null)
+    fi
+fi
+		procd_set_param command /bin/sh -c  "${clibin2}  ${CMD} >> /tmp/hxwan.log 2>&1"
+		procd_set_param stdout 1
+		procd_set_param stderr 1
+		procd_set_param respawn
+		procd_close_instance
+
+
+                if [ -z "$tunname2" ] ; then
+                   wan_tun="wan-tun"
+                else
+                   wan_tun="$tunname2"
+                fi 
+                if [ ! -z "$client_port" ] ; then
+                   if [ ! -z "$(echo $client_port | grep ',' )" ] ; then
+	              hxwan_tcp_port="${client_port%%,*}"
+	           else
+                      hxwan_tcp_port="$client_port"
+                    fi
+	            uci -q delete firewall.hxwancli
+		    uci set firewall.hxwancli=rule
+		    uci set firewall.hxwancli.name="hxwancli"
+		    uci set firewall.hxwancli.target="ACCEPT"
+		    uci set firewall.hxwancli.src="wan"
+		    uci set firewall.hxwancli.proto="tcp"
+		    uci set firewall.hxwan.dest_port="$hxwan_tcp_port"
+		    uci set firewall.hxwancli.enabled="1"
+	        fi
+		#hxwan_ip="$($clibin --info | awk -F 'Virtual ip:' {'print $2'} | tr -d ' \n')"
+                if [ -z "$(uci -q get network.HXWAN)" ];  then				
+			uci set network.HXWAN='interface'
+			if [ -z "$ipaddr2" ]; then
+				uci set network.HXWAN.proto='none'
+			else
+				uci set network.HXWAN.proto='static'
+				uci set network.HXWAN.ipaddr=$ipaddr
+				uci set network.HXWAN.netmask='255.255.255.0'
+			fi
+                        uci set network.HXWAN.device=$wan_tun
+                        uci set network.HXWAN.ifname=$wan_tun
+		fi
+                if [ -z "$(uci -q get firewall.hxwanzone)" ];  then
+				uci set firewall.hxwanzone='zone'
+				uci set firewall.hxwanzone.input='ACCEPT'
+				uci set firewall.hxwanzone.output='ACCEPT'
+				uci set firewall.hxwanzone.forward='ACCEPT'
+				uci set firewall.hxwanzone.masq='1'
+                                uci set firewall.hxznzone.mtu_fix='1'
+				uci set firewall.hxwanzone.name='HXWAN'
+				uci set firewall.hxwanzone.network='HXWAN'
+		fi
+                uci set firewall.hxwanfwlan=forwarding
+		uci set firewall.hxwanfwlan.dest='lan'
+		uci set firewall.hxwanfwlan.src='HXWAN'
+                uci set firewall.hxwanfwwan=forwarding
+		uci set firewall.hxwanfwwan.dest='wan'
+		uci set firewall.hxwanfwwan.src='HXWAN'
+                uci set firewall.lanfwhxwan=forwarding
+		uci set firewall.lanfwhxwan.dest='HXWAN'
+		uci set firewall.lanfwhxwan.src='lan'
+                uci set firewall.wanfwhxwan=forwarding
+		uci set firewall.wanfwhxwan.dest='HXWAN'
+		uci set firewall.wanfwhxwan.src='wan'
+                [ -n "$(uci changes network)" ] && uci commit network && /etc/init.d/network reload >/dev/null 2>&1
+		[ -n "$(uci changes firewall)" ] && uci commit firewall && /etc/init.d/firewall reload >/dev/null 2>&1
+		[ "$forward" = "0" ] || sysctl -w net.ipv4.ip_forward=1 >/dev/null 2>&1
+                [ ! -z "$checkip" ] && check
+                echo `date +%s` > /tmp/hxwan_time
+                
+}
+
+
+stop_cli() {
+                local cfg="$1"
+                pgrep -f hx-wan | xargs kill -9 >/dev/null 2>&1
+                ps | grep 'hx-wan' | grep -v grep | awk '{print $1}' | xargs kill >/dev/null 2>&1
+                ps | grep 'hx-wan' | grep -v grep | awk '{print $1}' | xargs kill -9 >/dev/null 2>&1
+                uci -q delete network.HXWAN
+                uci -q delete firewall.hxwanzone
+	        uci -q delete firewall.hxwanfwlan
+	        uci -q delete firewall.hxwanfwwan
+	        uci -q delete firewall.lanfwhxwan
+	        uci -q delete firewall.wanfwhxwan
+                uci -q delete firewall.hxwancli
+                [ -n "$(uci changes network)" ] && uci commit network && /etc/init.d/network reload >/dev/null 2>&1
+	        [ -n "$(uci changes firewall)" ] && uci commit firewall && /etc/init.d/firewall reload >/dev/null 2>&1
+                rm -rf /tmp/hx-wan_info /tmp/hx-wan_all /tmp/hx-wan_list /tmp/hx-wan_route
+                rm -rf /tmp/hx-wan.log /tmp/hx-wan*.log
+                rm -rf /tmp/hxwannew.tag /tmp/hxwan.tag
+                echo "$(date '+%Y-%m-%d %H:%M:%S') hx-wan : 鍋滄杩愯" >>/tmp/hx-wan.log
+}
+
+start_service() {
+	config_load 'hxwan'
+	cputype=$(uname -ms | tr ' ' '_' | tr '[A-Z]' '[a-z]')
+        [ -n "$(echo $cputype | grep -E "linux.*armv.*")" ] && cpucore="arm"
+        [ -n "$(echo $cputype | grep -E "linux.*armv7.*")" ] && [ -n "$(cat /proc/cpuinfo | grep vfp)" ] && cpucore="armv7"
+        [ -n "$(echo $cputype | grep -E "linux.*aarch64.*|linux.*armv8.*")" ] && cpucore="aarch64"
+        [ -n "$(echo $cputype | grep -E "linux.*86.*")" ] && cpucore="i386"
+        [ -n "$(echo $cputype | grep -E "linux.*86_64.*")" ] && cpucore="x86_64"
+        if [ -n "$(echo $cputype | grep -E "linux.*mips.*")" ] ; then
+           mipstype=$(echo -n I | hexdump -o 2>/dev/null | awk '{ print substr($2,6,1); exit}') 
+           [ "$mipstype" = "0" ] && cpucore="mips" || cpucore="mipsle"
+        fi
+        proxys="https://github.moeyy.xyz/
+	https://gh.llkk.cc/
+	https://mirror.ghproxy.com/
+	https://ghproxy.net/
+	"
+        #[ -z "`opkg list-installed | grep curl`" ] && echo "$(date '+%Y-%m-%d %H:%M:%S') hxwan : 鏈畨瑁卌url锛岃纭畾瀹夎濂絚url " >>/tmp/hx-wan.log 
+        #[ -z "`opkg list-installed | grep luci-lib-fs`" ] && echo "$(date '+%Y-%m-%d %H:%M:%S') hxzn : 鏈畨瑁卨uci-lib-fs锛岃纭畾瀹夎濂絣uci-lib-fs " >>/tmp/hx-wan.log 
+	config_foreach start_hxwan 'hx-wan'
+}
+
+stop_service() {
+        [ "$(uci -q get hxwan.@hx-wan[0].enabled)" = "0" ] && stop_cli
+}
+
+reload_service() {
+	stop
+	start
+}
+
+service_triggers() {
+	procd_add_reload_trigger "hxwan"
+        procd_add_interface_trigger "interface.*.up" wan /etc/init.d/hxwan reload
+}
 
