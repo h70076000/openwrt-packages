@@ -28,7 +28,7 @@ function act_status()
 end
 function get_log()
     local log = ""
-    local files = {"/var/log/n2v6.log"}
+    local files = {"/tmp/n2v6.log"}
     for i, file in ipairs(files) do
         if luci.sys.call("[ -f '" .. file .. "' ]") == 0 then
             log = log .. luci.sys.exec("cat " .. file)
@@ -38,5 +38,6 @@ function get_log()
 end
 
 function clear_log()
-	luci.sys.call("echo '' >/var/log/n2v6.log")
+	luci.sys.call("echo '' >/tmp/n2v6_log.log")
 end
+
