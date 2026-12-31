@@ -9,7 +9,7 @@ m.description = translate("N2V6 组网 是一个简易称定的组网软件支�
 -- edge6
 m:section(SimpleSection).template = "n2v6/status"
 
-s = m:section(TypedSection, "edge", translate("N2V6 组网设置"))
+s = m:section(TypedSection, "edge6", translate("N2V6 组网设置"))
 s.anonymous = true
 s.addremove = true
 
@@ -19,29 +19,16 @@ switch.rmempty = false
 tunname = s:option(Value, "tunname6", translate("TUN 虚拟网卡名"))
 tunname.optional = false
 
-mode = s:option(ListValue, "mode", translate("Interface mode"))
-mode:value("dhcp")
-mode:value("static")
-
 ipaddr = s:option(Value, "ipaddk", translate("Interface IP address"))
 ipaddr.optional = false
-ipaddr.datatype = "ip4addk"
-ipaddr:depends("mode", "static")
+ipaddr.datatype = false
 
-prefix = s:option(Value, "prefix", translate("Interface netmask"))
-prefix:value("8", "8 (255.0.0.0)")
-prefix:value("16", "16 (255.255.0.0)")
-prefix:value("24", "24 (255.255.255.0)")
-prefix:value("28", "28 (255.255.255.240)")
-prefix.optional = false
-prefix.datatype = "range(0,32)"
-prefix:depends("mode", "static")
 
 mtu = s:option(Value, "mtu", translate("MTU"))
 mtu.datatype = "range(1,1500)"
 mtu.optional = false
 
-supernode = s:option(Value, "supernode", translate("Supernode Host6"))
+supernode = s:option(Value, "supernode6", translate("Supernode Host6"))
 supernode.optional = false
 supernode.rmempty = false
 
